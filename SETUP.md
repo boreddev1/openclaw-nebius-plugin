@@ -47,6 +47,12 @@ rm -rf ~/.openclaw/extensions/nebius
 openclaw plugins install clawhub:@colygon/openclaw-nebius
 ```
 
+You may also see this message during install:
+
+- `Plugin manifest id "nebius" differs from npm package name "@colygon/openclaw-nebius"` — expected. OpenClaw uses the manifest id (`nebius`) as the config key.
+
+On older plugin builds you may also see a deprecation warning about `providerAuthEnvVars`. Updated builds publish provider env metadata through `setup.providers[].envVars`, so that warning should go away once the newer package is installed. If an older build still ends with `Installed plugin: nebius`, the warning is non-fatal and you can continue with setup.
+
 ## Step 3: Get the API key
 
 Ask the user for their Nebius Token Factory API key. Explain where to get one:

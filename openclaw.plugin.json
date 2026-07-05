@@ -6,8 +6,14 @@
   "modelSupport": {
     "modelPrefixes": ["nebius/"]
   },
-  "providerAuthEnvVars": {
-    "nebius": ["NEBIUS_API_KEY"]
+  "setup": {
+    "providers": [
+      {
+        "id": "nebius",
+        "authMethods": ["api-key"],
+        "envVars": ["NEBIUS_API_KEY"]
+      }
+    ]
   },
   "providerAuthChoices": [
     {
