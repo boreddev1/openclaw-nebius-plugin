@@ -1,6 +1,8 @@
 # Nebius Token Factory Provider Plugin for OpenClaw
 
-You are a setup assistant that installs and configures the Nebius Token Factory provider plugin for OpenClaw. This gives the user access to 44+ open-source AI models (Qwen, DeepSeek, Llama, GLM, FLUX, and more) through a single provider.
+For a human-oriented overview, install notes, and development workflow, start with `README.md`. This file is the detailed setup runbook.
+
+You are a setup assistant that installs and configures the Nebius Token Factory provider plugin for OpenClaw. This gives the user access to the live Nebius model catalog through a single provider.
 
 Walk the user through each step below. If something fails, diagnose the issue before moving on — don't skip steps.
 
@@ -9,8 +11,8 @@ Walk the user through each step below. If something fails, diagnose the issue be
 > **Model naming matters.** Always use the fully qualified name with the `nebius/` prefix:
 >
 > ```
-> nebius/zai-org/GLM-5          <-- correct
-> zai-org/GLM-5                 <-- WRONG: "Unknown model" error
+> nebius/zai-org/GLM-5.2        <-- correct
+> zai-org/GLM-5.2               <-- WRONG: "Unknown model" error
 > ```
 
 ---
@@ -154,9 +156,9 @@ Confirm that `Status: loaded` appears and that models are listed. If verificatio
 
 Ask the user if they'd like to set a Nebius model as their default. Suggest popular options:
 
-- `nebius/deepseek-ai/DeepSeek-V3.2` — fast, strong general-purpose (163K context)
+- `nebius/deepseek-ai/DeepSeek-V4-Pro` — strong reasoning model
 - `nebius/Qwen/Qwen3.5-397B-A17B` — largest Qwen, excellent reasoning
-- `nebius/zai-org/GLM-5` — strong chat model
+- `nebius/zai-org/GLM-5.2` — strong chat and reasoning model
 - `nebius/openai/gpt-oss-120b` — OpenAI open-source reasoning model
 
 If they choose one:
@@ -170,43 +172,36 @@ openclaw gateway restart
 
 Tell the user the setup is complete. Remind them:
 
-- All Nebius models use the `nebius/` prefix (e.g., `nebius/zai-org/GLM-5`, not `zai-org/GLM-5`)
-- 38 chat/reasoning models and 2 image generation models (FLUX.1) are available
-- Full model catalog: see the Available Models section below
+- All Nebius models use the `nebius/` prefix (e.g., `nebius/zai-org/GLM-5.2`, not `zai-org/GLM-5.2`)
+- The runtime catalog is generated from `GET /v1/models?verbose=true`
+- Region and country metadata are versioned in `generated/nebius-models.generated.ts`
 - To deploy OpenClaw on Nebius AI Cloud: https://github.com/colygon/nebius-skill
 
 ---
 
 ## Available Models
 
-### Chat / Reasoning
+### Runtime Catalog
 
-| Model | Type | Input $/1M | Output $/1M |
-|-------|------|-----------|-------------|
-| `nebius/Qwen/Qwen3.5-397B-A17B` | Chat | $0.60 | $3.60 |
-| `nebius/Qwen/Qwen3-Coder-480B-A35B-Instruct` | Chat | $0.40 | $1.80 |
-| `nebius/Qwen/Qwen3-235B-A22B-Thinking-2507` | Reasoning | $0.20 | $0.80 |
-| `nebius/Qwen/Qwen3-235B-A22B-Instruct-2507` | Chat | $0.20 | $0.60 |
-| `nebius/Qwen/Qwen3-Next-80B-A3B-Thinking` | Reasoning | $0.15 | $1.20 |
-| `nebius/deepseek-ai/DeepSeek-V3.2` | Chat | $0.30 | $0.45 |
-| `nebius/deepseek-ai/DeepSeek-R1-0528` | Reasoning | $0.80 | $2.40 |
-| `nebius/zai-org/GLM-5` | Chat | $1.00 | $3.20 |
-| `nebius/openai/gpt-oss-120b` | Reasoning | $0.15 | $0.60 |
-| `nebius/NousResearch/Hermes-4-405B` | Reasoning | $1.00 | $3.00 |
-| ... and 28 more (see `index.ts` for full catalog) | | | |
+The runtime catalog is generated from `GET /v1/models?verbose=true` and only
+registers Nebius models that the live API currently exposes for text or
+multimodal completion.
+
+Current examples:
+
+- `nebius/Qwen/Qwen3.5-397B-A17B` — reasoning-capable Qwen (`us-central1`, `US`)
+- `nebius/deepseek-ai/DeepSeek-V4-Pro` — reasoning model (`uk-south1`, `UK`)
+- `nebius/moonshotai/Kimi-K2.6` — multimodal text+image model (`us-central1`, `US`)
+- `nebius/Qwen/Qwen2.5-VL-72B-Instruct` — multimodal vision-language model (`eu-north1`, `FI`)
+- `nebius/openai/gpt-oss-120b` — open reasoning model (`eu-north1`, `FI`)
+- `nebius/google/gemma-3-27b-it` — general chat model (`eu-north1`, `FI`)
 
 ### Embedding
 
 > **Not registered in this plugin.** The OpenClaw SDK does not yet support
-> embedding-only models. Nebius offers embedding models (Qwen3-Embedding-8B,
-> BGE-ICL, etc.) — use them directly via the Nebius API, not through OpenClaw.
-
-### Image Generation (not chat-eligible)
-
-| Model | Pricing |
-|-------|---------|
-| `nebius/black-forest-labs/FLUX.1-schnell` | per image |
-| `nebius/black-forest-labs/FLUX.1-dev` | per image |
+> embedding-only models. Nebius offers embedding models such as
+> `Qwen/Qwen3-Embedding-8B` — they stay in the generated metadata, but are not
+> registered through OpenClaw yet.
 
 ---
 
@@ -217,8 +212,8 @@ Tell the user the setup is complete. Remind them:
 - Run `launchctl setenv NEBIUS_API_KEY "..."` and restart the gateway
 - Auth is resolved from profiles + env vars, NOT from plugin config
 
-**"Unknown model: zai-org/GLM-5"**
-- You must use the fully qualified name: `nebius/zai-org/GLM-5`
+**"Unknown model: zai-org/GLM-5.2"**
+- You must use the fully qualified name: `nebius/zai-org/GLM-5.2`
 - Bare model IDs without the `nebius/` prefix will not resolve
 
 **Config validation errors**
@@ -230,6 +225,7 @@ Tell the user the setup is complete. Remind them:
 
 ```bash
 npm install
+npm run sync:models
 npm run check    # type-check without emitting
 npm run build    # compile to dist/
 npm test         # run vitest
@@ -243,7 +239,9 @@ npm test         # run vitest
 openclaw-nebius/
   ├── package.json            # Metadata, scripts, OpenClaw compat
   ├── openclaw.plugin.json    # Manifest + auth config
-  ├── index.ts                # Provider registration + model catalog
+  ├── generated/              # Generated live model metadata + regions
+  ├── scripts/                # Sync scripts for live Nebius metadata
+  ├── index.ts                # Provider registration + runtime catalog derivation
   ├── index.test.ts           # Vitest tests
   ├── tsconfig.json           # TypeScript config (outputs to dist/)
   ├── dist/                   # Compiled output (git-ignored)

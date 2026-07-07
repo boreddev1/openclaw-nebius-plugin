@@ -2,11 +2,12 @@
   "name": "@colygon/openclaw-nebius",
   "version": "1.2.2",
   "type": "module",
-  "description": "Nebius Token Factory provider plugin for OpenClaw — 44+ open-source models via a single endpoint",
+  "description": "Nebius Token Factory provider plugin for OpenClaw — live model catalog via a single endpoint",
   "main": "./dist/index.js",
   "scripts": {
     "build": "tsc -p tsconfig.json",
     "check": "tsc --noEmit",
+    "sync:models": "node --experimental-strip-types scripts/sync-nebius-models.ts",
     "test": "vitest run",
     "test:watch": "vitest",
     "prepublishOnly": "npm run build"
@@ -33,6 +34,7 @@
   },
   "files": [
     "dist",
+    "README.md",
     "openclaw.plugin.json",
     "SETUP.md",
     "SKILL.md"

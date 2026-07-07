@@ -1,7 +1,7 @@
 {
   "id": "nebius",
   "name": "Nebius Token Factory",
-  "description": "Nebius Token Factory model provider — access Qwen, DeepSeek, GLM, Llama, Gemma, FLUX, and more via a single OpenAI-compatible endpoint",
+  "description": "Nebius Token Factory model provider — access the live Nebius model catalog via a single OpenAI-compatible endpoint",
   "providers": ["nebius"],
   "modelSupport": {
     "modelPrefixes": ["nebius/"]

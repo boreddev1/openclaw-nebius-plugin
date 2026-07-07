@@ -1,6 +1,6 @@
 ---
 name: openclaw-nebius
-description: Nebius Token Factory provider plugin — adds 44+ open-source models (Qwen, DeepSeek, Llama, Gemma, GLM, FLUX, and more) to OpenClaw via a single OpenAI-compatible endpoint
+description: Nebius Token Factory provider plugin — adds the live Nebius model catalog to OpenClaw via a single OpenAI-compatible endpoint
 version: 1.2.2
 homepage: https://github.com/colygon/openclaw-nebius-plugin
 metadata: {"openclaw":{"requires":{"env":["NEBIUS_API_KEY"]},"primaryEnv":"NEBIUS_API_KEY"}}
@@ -12,7 +12,7 @@ env:
 
 # Nebius Token Factory Provider Plugin
 
-Adds 44+ open-source models to OpenClaw via the Nebius Token Factory inference API.
+Adds the live Nebius Token Factory model catalog to OpenClaw via the Nebius inference API.
 
 ## Installation
 
@@ -96,7 +96,7 @@ You should see `Status: loaded` and at least one model listed.
 ### Step 7 (optional): Set a Nebius model as default
 
 ```bash
-openclaw config set agents.defaults.model.primary "nebius/deepseek-ai/DeepSeek-V3.2"
+openclaw config set agents.defaults.model.primary "nebius/Qwen/Qwen3.5-397B-A17B"
 openclaw gateway restart
 ```
 
@@ -110,24 +110,29 @@ To deploy OpenClaw as a serverless endpoint on Nebius AI Cloud, use the [nebius 
 |----------|----------|-------------|
 | `NEBIUS_API_KEY` | Yes | API key from [studio.nebius.ai](https://studio.nebius.ai/) |
 
-No other credentials are needed. The plugin only communicates with `https://api.tokenfactory.us-central1.nebius.com/v1`.
+No other credentials are needed. The plugin communicates with `https://api.tokenfactory.nebius.com/v1`.
 
 ## Available Models
 
-All models use the `nebius/` prefix. Examples:
+All models use the `nebius/` prefix. The runtime catalog is generated from
+`GET /v1/models?verbose=true`, so the plugin tracks the live Nebius model list
+instead of a manually curated static array.
 
-- `nebius/deepseek-ai/DeepSeek-V3.2` — DeepSeek V3.2 (163K context, chat)
-- `nebius/Qwen/Qwen3-235B-A22B-Thinking-2507` — Qwen3 235B (reasoning)
-- `nebius/Qwen/Qwen3-Coder-480B-A35B-Instruct` — Qwen3 Coder 480B
-- `nebius/moonshot-ai/Kimi-K2.5` — Kimi K2.5 (262K context)
-- `nebius/meta-llama/Llama-3.3-70B-Instruct` — Llama 3.3 70B
-- `nebius/google/Gemma-3-27b-it` — Gemma 3 27B
-- `nebius/NousResearch/Hermes-4-405B` — Hermes 4 405B (reasoning)
-- `nebius/openai/gpt-oss-120b` — GPT-OSS 120B (reasoning)
+Current examples:
 
-38 chat/reasoning models and 2 image generation models (FLUX.1) are included.
+- `nebius/Qwen/Qwen3.5-397B-A17B` — large reasoning-capable Qwen (`us-central1`, `US`)
+- `nebius/deepseek-ai/DeepSeek-V4-Pro` — reasoning model (`uk-south1`, `UK`)
+- `nebius/moonshotai/Kimi-K2.6` — multimodal text+image model (`us-central1`, `US`)
+- `nebius/Qwen/Qwen2.5-VL-72B-Instruct` — multimodal vision-language model (`eu-north1`, `FI`)
+- `nebius/openai/gpt-oss-120b` — open reasoning model (`eu-north1`, `FI`)
+- `nebius/google/gemma-3-27b-it` — general-purpose chat model (`eu-north1`, `FI`)
 
-See the full catalog in [SETUP.md](https://github.com/colygon/openclaw-nebius-plugin/blob/main/SETUP.md).
+Embedding models such as `nebius/Qwen/Qwen3-Embedding-8B` are preserved in the
+generated metadata but are not registered in OpenClaw until the SDK supports
+embedding providers.
+
+Region and country metadata are versioned in
+`generated/nebius-models.generated.ts` and refreshed with `npm run sync:models`.
 
 ## Troubleshooting
 

@@ -1,117 +1,186 @@
-import { describe, it, expect } from "vitest";
-import { NEBIUS_MODELS, PROVIDER_ID, BASE_URL } from "./index.js";
+import { describe, expect, it } from "vitest";
+import * as pluginModule from "./index.js";
+
+async function loadGeneratedCatalog() {
+  return import("./generated/nebius-models.generated.js");
+}
+
+const { NEBIUS_MODELS, PROVIDER_ID, BASE_URL } = pluginModule;
 
 describe("nebius provider plugin", () => {
-  describe("model catalog", () => {
-    it("exports a non-empty model list", () => {
+  describe("generated catalog", () => {
+    it("loads generated rich model metadata", async () => {
+      const generated = await loadGeneratedCatalog();
+
+      expect(generated.NEBIUS_RICH_MODELS.length).toBeGreaterThan(0);
+      expect(generated.NEBIUS_REGIONS.length).toBeGreaterThan(0);
+    });
+
+    it("re-exports generated rich metadata from the plugin module", () => {
+      expect("NEBIUS_RICH_MODELS" in pluginModule).toBe(true);
+      expect("NEBIUS_REGIONS" in pluginModule).toBe(true);
+    });
+
+    it("normalizes, deduplicates, and sorts region metadata", async () => {
+      const { NEBIUS_RICH_MODELS, NEBIUS_REGIONS } = await loadGeneratedCatalog();
+      const expectedRegions = Array.from(
+        new Map(
+          NEBIUS_RICH_MODELS.flatMap((model) =>
+            model.regions.map((region) => [
+              `${region.name}:${region.countryCode}`,
+              region,
+            ]),
+          ),
+        ).values(),
+      ).sort((left, right) =>
+        left.name.localeCompare(right.name) ||
+        left.countryCode.localeCompare(right.countryCode),
+      );
+
+      expect(NEBIUS_REGIONS).toEqual(expectedRegions);
+      expect(NEBIUS_REGIONS).toEqual(
+        [...NEBIUS_REGIONS].sort((left, right) =>
+          left.name.localeCompare(right.name) ||
+          left.countryCode.localeCompare(right.countryCode),
+        ),
+      );
+
+      for (const region of NEBIUS_REGIONS) {
+        expect(region.name).toBeTruthy();
+        expect(region.countryCode).toMatch(/^[A-Z]{2}$/);
+      }
+    });
+  });
+
+  describe("runtime catalog", () => {
+    it("exports a non-empty runtime model list", () => {
       expect(NEBIUS_MODELS.length).toBeGreaterThan(0);
     });
 
     it("has no duplicate model IDs", () => {
-      const ids = NEBIUS_MODELS.map((m) => m.id);
+      const ids = NEBIUS_MODELS.map((model) => model.id);
       const unique = new Set(ids);
+
       expect(unique.size).toBe(ids.length);
     });
 
     it("every model has required fields", () => {
-      for (const m of NEBIUS_MODELS) {
-        expect(m.id).toBeTruthy();
-        expect(m.name).toBeTruthy();
-        expect(m.contextWindow).toBeGreaterThan(0);
-        expect(m.maxTokens).toBeGreaterThan(0);
-        expect(m.input).toBeInstanceOf(Array);
-        expect(m.input.length).toBeGreaterThan(0);
-        expect(m.cost).toBeDefined();
-        expect(typeof m.cost.input).toBe("number");
-        expect(typeof m.cost.output).toBe("number");
-        expect(typeof m.cost.cacheRead).toBe("number");
-        expect(typeof m.cost.cacheWrite).toBe("number");
-        expect(typeof m.reasoning).toBe("boolean");
+      for (const model of NEBIUS_MODELS) {
+        expect(model.id).toBeTruthy();
+        expect(model.name).toBeTruthy();
+        expect(model.contextWindow).toBeGreaterThan(0);
+        expect(model.maxTokens).toBeGreaterThan(0);
+        expect(model.input).toBeInstanceOf(Array);
+        expect(model.input.length).toBeGreaterThan(0);
+        expect(model.cost).toBeDefined();
+        expect(typeof model.cost.input).toBe("number");
+        expect(typeof model.cost.output).toBe("number");
+        expect(typeof model.cost.cacheRead).toBe("number");
+        expect(typeof model.cost.cacheWrite).toBe("number");
+        expect(typeof model.reasoning).toBe("boolean");
       }
     });
 
     it("model IDs do NOT include the provider prefix", () => {
-      for (const m of NEBIUS_MODELS) {
-        expect(m.id).not.toMatch(
+      for (const model of NEBIUS_MODELS) {
+        expect(model.id).not.toMatch(
           /^nebius\//,
-          `Model "${m.id}" should not include the "nebius/" prefix — ` +
-            `OpenClaw adds it automatically. Users reference as nebius/${m.id}`,
+          `Model "${model.id}" should not include the "nebius/" prefix — ` +
+            `OpenClaw adds it automatically. Users reference as nebius/${model.id}`,
         );
       }
     });
 
     it("all input types are SDK-compatible (text or image only)", () => {
-      for (const m of NEBIUS_MODELS) {
-        for (const t of m.input) {
-          expect(["text", "image"]).toContain(t);
+      for (const model of NEBIUS_MODELS) {
+        for (const inputType of model.input) {
+          expect(["text", "image"]).toContain(inputType);
         }
       }
     });
 
     it("model IDs follow org/name format", () => {
-      for (const m of NEBIUS_MODELS) {
-        expect(m.id).toMatch(
+      for (const model of NEBIUS_MODELS) {
+        expect(model.id).toMatch(
           /^[A-Za-z0-9_-]+\/.+$/,
-          `Model "${m.id}" should follow org/model-name format`,
+          `Model "${model.id}" should follow org/model-name format`,
         );
       }
     });
 
-    it("maxTokens is not blanket-hardcoded to 4096 for chat models", () => {
-      const chat = NEBIUS_MODELS.filter((m) => m.input.includes("text"));
-      const maxTokensValues = new Set(chat.map((m) => m.maxTokens));
-      expect(maxTokensValues.size).toBeGreaterThan(1);
-    });
-
-    it("contextWindow is not blanket-hardcoded to 32000 for chat models", () => {
-      const chat = NEBIUS_MODELS.filter((m) => m.input.includes("text"));
-      const contextValues = new Set(chat.map((m) => m.contextWindow));
-      expect(contextValues.size).toBeGreaterThan(1);
-    });
-
     it("maxTokens does not exceed contextWindow for any model", () => {
-      for (const m of NEBIUS_MODELS) {
-        expect(m.maxTokens).toBeLessThanOrEqual(
-          m.contextWindow,
-          `Model "${m.id}": maxTokens (${m.maxTokens}) exceeds contextWindow (${m.contextWindow})`,
+      for (const model of NEBIUS_MODELS) {
+        expect(model.maxTokens).toBeLessThanOrEqual(
+          model.contextWindow,
+          `Model "${model.id}": maxTokens (${model.maxTokens}) exceeds contextWindow (${model.contextWindow})`,
         );
       }
     });
   });
 
   describe("model types", () => {
-    it("chat models use input: ['text']", () => {
-      const chat = NEBIUS_MODELS.filter((m) => m.input.includes("text"));
-      expect(chat.length).toBeGreaterThan(0);
-      for (const m of chat) {
-        expect(m.input).toEqual(["text"]);
+    it("derives every runtime model from the generated rich catalog", async () => {
+      const { NEBIUS_RICH_MODELS } = await loadGeneratedCatalog();
+      const richIds = new Set(NEBIUS_RICH_MODELS.map((model) => model.id));
+
+      for (const model of NEBIUS_MODELS) {
+        expect(richIds.has(model.id)).toBe(true);
       }
     });
 
-    it("no embedding models in catalog (unsupported by SDK)", () => {
-      const embeddings = NEBIUS_MODELS.filter((m) =>
-        m.input.includes("embedding"),
+    it("keeps embedding models in metadata but out of the runtime catalog", async () => {
+      const { NEBIUS_RICH_MODELS } = await loadGeneratedCatalog();
+      const embeddingIds = new Set(
+        NEBIUS_RICH_MODELS
+          .filter((model) => model.modality === "text->embedding")
+          .map((model) => model.id),
       );
-      expect(embeddings.length).toBe(0);
+
+      expect(embeddingIds.size).toBeGreaterThan(0);
+      expect(NEBIUS_MODELS.some((model) => embeddingIds.has(model.id))).toBe(false);
     });
 
-    it("image models use input: ['image']", () => {
-      const images = NEBIUS_MODELS.filter((m) => m.input.includes("image"));
-      expect(images.length).toBeGreaterThan(0);
+    it("maps multimodal rich models to text and image runtime inputs", async () => {
+      const { NEBIUS_RICH_MODELS } = await loadGeneratedCatalog();
+      const multimodalIds = new Set(
+        NEBIUS_RICH_MODELS
+          .filter((model) => model.modality === "text+image->text")
+          .map((model) => model.id),
+      );
+
+      expect(multimodalIds.size).toBeGreaterThan(0);
+
+      const runtimeMatches = NEBIUS_MODELS.filter((model) =>
+        multimodalIds.has(model.id),
+      );
+
+      expect(runtimeMatches.length).toBe(multimodalIds.size);
+
+      for (const model of runtimeMatches) {
+        expect(model.input).toEqual(["text", "image"]);
+      }
     });
 
-    it("reasoning flag is only set on thinking/reasoning models", () => {
-      const reasoning = NEBIUS_MODELS.filter((m) => m.reasoning);
-      expect(reasoning.length).toBeGreaterThan(0);
-      for (const m of reasoning) {
-        const name = m.name.toLowerCase();
-        const id = m.id.toLowerCase();
-        const isReasoningModel =
-          name.includes("thinking") ||
-          name.includes("hermes") ||
-          id.includes("r1") ||
-          id.includes("gpt-oss");
-        expect(isReasoningModel).toBe(true);
+    it("does not register image-only runtime models", () => {
+      const imageOnly = NEBIUS_MODELS.filter(
+        (model) => model.input.length === 1 && model.input[0] === "image",
+      );
+
+      expect(imageOnly).toEqual([]);
+    });
+
+    it("derives the reasoning flag from the live model metadata", async () => {
+      const { NEBIUS_RICH_MODELS } = await loadGeneratedCatalog();
+      const reasoningIds = new Set(
+        NEBIUS_RICH_MODELS
+          .filter((model) => model.supportedFeatures.includes("reasoning"))
+          .map((model) => model.id),
+      );
+
+      expect(reasoningIds.size).toBeGreaterThan(0);
+
+      for (const model of NEBIUS_MODELS) {
+        expect(model.reasoning).toBe(reasoningIds.has(model.id));
       }
     });
   });
@@ -121,15 +190,15 @@ describe("nebius provider plugin", () => {
       expect(PROVIDER_ID).toBe("nebius");
     });
 
-    it("BASE_URL points to token factory", () => {
-      expect(BASE_URL).toBe("https://api.tokenfactory.us-central1.nebius.com/v1");
+    it("BASE_URL uses the default token factory endpoint", () => {
+      expect(BASE_URL).toBe("https://api.tokenfactory.nebius.com/v1");
     });
   });
 
   describe("qualified model names", () => {
     it("all models resolve correctly with nebius/ prefix", () => {
-      for (const m of NEBIUS_MODELS) {
-        const qualified = `${PROVIDER_ID}/${m.id}`;
+      for (const model of NEBIUS_MODELS) {
+        const qualified = `${PROVIDER_ID}/${model.id}`;
         expect(qualified).toMatch(/^nebius\/.+\/.+$/);
         expect(qualified).not.toMatch(/^nebius\/nebius\//);
       }
